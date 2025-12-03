@@ -1,205 +1,380 @@
-<script>
-  const fields = ["ph1","ph2","ph3","ua1","ua2","zy","fe","sp"];
-
-  // 🔔 Délais entre les prises (en heures)
-  const reminderConfig = {
-    ph1: { label: "Phosphoneuros – prochaine prise", hours: 8 },
-    ph2: { label: "Phosphoneuros – prochaine prise", hours: 8 },
-    ph3: { label: "Phosphoneuros – prochaine prise", hours: 8 },
-    ua1: { label: "Un Alfa – prochaine prise", hours: 12 },
-    ua2: { label: "Un Alfa – prochaine prise", hours: 12 },
-    zy:  { label: "Zyma D – prochaine prise", hours: 24 },
-    fe:  { label: "Ferrostrane – prochaine prise", hours: 24 },
-    sp:  { label: "Speciafoldine – prochaine prise", hours: 24 * 7 },
-  };
-
-  // 📨 IFTTT – à configurer
-// 📨 IFTTT – à configurer
-  const IFTTT_EVENT = "baya_medicaments";   // event SANS espace (mets le même dans IFTTT)
-  const IFTTT_KEY   = "bIr4NskjrOIhrNVWTYwEA2"; // UNIQUEMENT la clé, pas l'URL
-
-
-  // timeouts actifs par médoc
-  const reminderTimeouts = {};
-
-  function sendIFTTT(medId, medLabel, nextTimestamp) {
-    if (!IFTTT_KEY || IFTTT_KEY === "TA_CLE_IFTTT_ICI") {
-      // sécurité : si tu as oublié de mettre la clé, on ne fait rien
-      return;
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Suivi Médicaments – Baya</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #ffeef6;
+      margin: 0;
+      padding: 20px;
     }
-
-    const nextStr = nextTimestamp
-      ? new Date(nextTimestamp).toLocaleString("fr-FR")
-      : "";
-
-    fetch(`https://maker.ifttt.com/trigger/${IFTTT_EVENT}/json/with/key/${IFTTT_KEY}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        value1: medLabel,  // {{Value1}} dans IFTTT
-        value2: nextStr,   // {{Value2}}
-        value3: medId      // {{Value3}}
-      })
-    }).catch(console.error);
-  }
-
-  function formatNextTime(timestamp) {
-    const d = new Date(timestamp);
-    const time = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-    const today = new Date();
-    const isToday = d.toDateString() === today.toDateString();
-    const tomorrow = new Date();
-    tomorrow.setDate(today.getDate() + 1);
-    const isTomorrow = d.toDateString() === tomorrow.toDateString();
-
-    if (isToday) {
-      return `Prochaine prise aujourd'hui vers ${time}`;
-    } else if (isTomorrow) {
-      return `Prochaine prise demain vers ${time}`;
-    } else {
-      const dateStr = d.toLocaleDateString("fr-FR");
-      return `Prochaine prise le ${dateStr} vers ${time}`;
+    h1 {
+      text-align: center;
+      color: #d14c86;
     }
-  }
-
-  function updateNextTimeText(id, timestamp) {
-    const el = document.getElementById("next_" + id);
-    if (!el) return;
-    if (!timestamp) {
-      el.textContent = "";
-      return;
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      max-width: 650px;
+      margin: auto;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.1);
     }
-    el.textContent = formatNextTime(timestamp);
-  }
+    .med-block {
+      margin-bottom: 20px;
+      border-bottom: 1px solid #f3cadd;
+      padding-bottom: 15px;
+    }
+    .med-block:last-of-type {
+      border-bottom: none;
+    }
+    .med-header {
+      font-size: 18px;
+      font-weight: bold;
+      color: #c23873;
+      margin-bottom: 8px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 6px 0;
+      gap: 8px;
+      font-size: 15px;
+    }
+    .row span.label-text {
+      flex: 1.3;
+    }
+    input[type="checkbox"] {
+      transform: scale(1.3);
+    }
+    .note {
+      font-size: 13px;
+      color: #555;
+      margin-top: 5px;
+    }
+    .next-time {
+      font-size: 13px;
+      color: #333;
+      margin-top: 4px;
+      font-style: italic;
+    }
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 15px;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      background: #d14c86;
+      border: none;
+      color: white;
+      font-size: 16px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #f2b4cf;
+      color: #5b3050;
+    }
+    button:hover { opacity: 0.95; }
+    .info {
+      font-size: 13px;
+      color: #444;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🩺🍼 Suivi Médicaments – Baya</h1>
+  <div class="container">
+    <p class="info">
+      ✅ Quand tu coches un médicament, ça enregistre l'heure et calcule la <b>prochaine prise</b> (8h / 12h / 24h / 7 jours).<br>
+      ✅ La prochaine heure s'affiche sous le médicament.<br>
+      ✅ Un email est envoyé à chaque coche pour garder une trace.<br>
+      ⚠️ Garde la page ouverte et autorise les notifications pour les rappels locaux.
+    </p>
 
-  function saveState() {
-    fields.forEach(f => {
-      localStorage.setItem(f, document.getElementById(f).checked);
-    });
-    alert("Sauvegardé ✔");
-  }
+    <div class="med-block">
+      <div class="med-header">Phosphoneuros – prises espacées de 8h (15 min avant repas)</div>
+      <div class="row">
+        <span class="label-text">Prise 1 – donnée</span>
+        <input type="checkbox" id="ph1">
+      </div>
+      <div id="next_ph1" class="next-time"></div>
 
-  function loadState() {
-    fields.forEach(f => {
-      const val = localStorage.getItem(f);
-      if (val !== null) document.getElementById(f).checked = (val === "true");
-    });
+      <div class="row">
+        <span class="label-text">Prise 2 – donnée</span>
+        <input type="checkbox" id="ph2">
+      </div>
+      <div id="next_ph2" class="next-time"></div>
 
-    // Reprogrammer rappels + afficher prochaines heures
-    Object.keys(reminderConfig).forEach(id => {
-      const saved = localStorage.getItem("reminder_" + id);
-      if (!saved) {
-        updateNextTimeText(id, null);
+      <div class="row">
+        <span class="label-text">Prise 3 – donnée</span>
+        <input type="checkbox" id="ph3">
+      </div>
+      <div id="next_ph3" class="next-time"></div>
+
+      <div class="note">💡 Quand tu coches une prise, la prochaine heure idéale est calculée automatiquement (+8h) et affichée en dessous.</div>
+    </div>
+
+    <div class="med-block">
+      <div class="med-header">Un Alfa – 2 prises (toutes les 12h)</div>
+      <div class="row">
+        <span class="label-text">Prise 1 – donnée</span>
+        <input type="checkbox" id="ua1">
+      </div>
+      <div id="next_ua1" class="next-time"></div>
+
+      <div class="row">
+        <span class="label-text">Prise 2 – donnée</span>
+        <input type="checkbox" id="ua2">
+      </div>
+      <div id="next_ua2" class="next-time"></div>
+
+      <div class="note">💡 Dès que tu coches, le système calcule l'heure de la prochaine prise (+12h) et l'affiche.</div>
+    </div>
+
+    <div class="med-block">
+      <div class="med-header">Zyma D – 1×/jour</div>
+      <div class="row">
+        <span class="label-text">Prise du jour – donnée</span>
+        <input type="checkbox" id="zy">
+      </div>
+      <div id="next_zy" class="next-time"></div>
+      <div class="note">💡 Prochaine prise prévue dans 24h.</div>
+    </div>
+
+    <div class="med-block">
+      <div class="med-header">Ferrostrane – 1×/jour</div>
+      <div class="row">
+        <span class="label-text">Prise du jour – donnée</span>
+        <input type="checkbox" id="fe">
+      </div>
+      <div id="next_fe" class="next-time"></div>
+      <div class="note">💡 Prochaine prise prévue dans 24h.</div>
+    </div>
+
+    <div class="med-block">
+      <div class="med-header">Speciafoldine – 1×/semaine</div>
+      <div class="row">
+        <span class="label-text">Prise semaine – donnée</span>
+        <input type="checkbox" id="sp">
+      </div>
+      <div id="next_sp" class="next-time"></div>
+      <div class="note">💡 Prochaine prise prévue dans 7 jours.</div>
+    </div>
+
+    <div class="btn-group">
+      <button onclick="saveState()">💾 Sauvegarder l'état des cases</button>
+      <button class="secondary" onclick="resetDay()">🔄 Réinitialiser les cases</button>
+    </div>
+
+    <p class="info">
+      📌 Sur iPhone : ouvrir dans Safari → “Ajouter à l’écran d’accueil” pour l’avoir comme une appli.<br>
+      📌 À chaque coche, tu peux aussi mettre une alarme manuelle sur le téléphone à l’heure indiquée.
+    </p>
+  </div>
+
+  <script>
+    const fields = ["ph1","ph2","ph3","ua1","ua2","zy","fe","sp"];
+
+    // 🔔 Délais entre les prises (en heures)
+    const reminderConfig = {
+      ph1: { label: "Phosphoneuros – prochaine prise", hours: 8 },
+      ph2: { label: "Phosphoneuros – prochaine prise", hours: 8 },
+      ph3: { label: "Phosphoneuros – prochaine prise", hours: 8 },
+      ua1: { label: "Un Alfa – prochaine prise", hours: 12 },
+      ua2: { label: "Un Alfa – prochaine prise", hours: 12 },
+      zy:  { label: "Zyma D – prochaine prise", hours: 24 },
+      fe:  { label: "Ferrostrane – prochaine prise", hours: 24 },
+      sp:  { label: "Speciafoldine – prochaine prise", hours: 24 * 7 },
+    };
+
+    // 📨 IFTTT – à configurer
+    const IFTTT_EVENT = "baya_medicaments";   // même nom dans IFTTT
+    const IFTTT_KEY   = "bIr4NskjrOIhrNVWTYwEA2"; // UNIQUEMENT la clé, pas l'URL
+
+    const reminderTimeouts = {};
+
+    function sendIFTTT(medId, medLabel, nextTimestamp) {
+      if (!IFTTT_KEY || IFTTT_KEY === "TA_CLE_IFTTT_ICI") {
         return;
       }
-      const target = Number(saved);
-      const now = Date.now();
-      if (isNaN(target)) {
-        localStorage.removeItem("reminder_" + id);
-        updateNextTimeText(id, null);
-        return;
-      }
-      if (target <= now) {
-        localStorage.removeItem("reminder_" + id);
-        updateNextTimeText(id, null);
-        return;
-      }
-      updateNextTimeText(id, target);
-      scheduleTimeoutFor(id, target - now);
-    });
-  }
-
-  function resetDay() {
-    fields.forEach(f => {
-      const el = document.getElementById(f);
-      el.checked = false;
-      localStorage.setItem(f, false);
-    });
-    Object.keys(reminderConfig).forEach(id => {
-      updateNextTimeText(id, null);
-    });
-  }
-
-  function ensureNotificationPermission(callback) {
-    if (!("Notification" in window)) {
-      alert("Les notifications ne sont pas supportées sur cet appareil. Pense aussi à utiliser des alarmes.");
-      return;
+      const nextStr = nextTimestamp
+        ? new Date(nextTimestamp).toLocaleString("fr-FR")
+        : "";
+      fetch(`https://maker.ifttt.com/trigger/${IFTTT_EVENT}/json/with/key/${IFTTT_KEY}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          value1: medLabel,
+          value2: nextStr,
+          value3: medId
+        })
+      }).catch(console.error);
     }
-    if (Notification.permission === "granted") {
-      callback();
-    } else if (Notification.permission === "default") {
-      Notification.requestPermission().then(perm => {
-        if (perm === "granted") callback();
-        else alert("Notifications refusées. Le rappel automatique sera limité.");
-      });
-    } else {
-      alert("Notifications refusées dans le navigateur. Tu peux les réactiver dans les réglages.");
-    }
-  }
 
-  function scheduleTimeoutFor(id, delay) {
-    if (reminderTimeouts[id]) {
-      clearTimeout(reminderTimeouts[id]);
-    }
-    reminderTimeouts[id] = setTimeout(() => {
-      const cfg = reminderConfig[id];
-      if (!cfg) return;
-      if ("Notification" in window && Notification.permission === "granted") {
-        new Notification("Médicaments Baya", { body: cfg.label });
+    function formatNextTime(timestamp) {
+      const d = new Date(timestamp);
+      const time = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      const today = new Date();
+      const isToday = d.toDateString() === today.toDateString();
+      const tomorrow = new Date();
+      tomorrow.setDate(today.getDate() + 1);
+      const isTomorrow = d.toDateString() === tomorrow.toDateString();
+
+      if (isToday) {
+        return `Prochaine prise aujourd'hui vers ${time}`;
+      } else if (isTomorrow) {
+        return `Prochaine prise demain vers ${time}`;
       } else {
-        alert("Rappel médicament : " + cfg.label);
+        const dateStr = d.toLocaleDateString("fr-FR");
+        return `Prochaine prise le ${dateStr} vers ${time}`;
       }
-      localStorage.removeItem("reminder_" + id);
-      updateNextTimeText(id, null);
-    }, delay);
-  }
+    }
 
-  function scheduleReminderFromNow(id) {
-    const cfg = reminderConfig[id];
-    if (!cfg) return;
-    const now = Date.now();
-    const delay = cfg.hours * 60 * 60 * 1000;
-    const target = now + delay;
+    function updateNextTimeText(id, timestamp) {
+      const el = document.getElementById("next_" + id);
+      if (!el) return;
+      if (!timestamp) {
+        el.textContent = "";
+        return;
+      }
+      el.textContent = formatNextTime(timestamp);
+    }
 
-    localStorage.setItem("reminder_" + id, String(target));
-    updateNextTimeText(id, target);
-    scheduleTimeoutFor(id, delay);
+    function saveState() {
+      fields.forEach(f => {
+        localStorage.setItem(f, document.getElementById(f).checked);
+      });
+      alert("Sauvegardé ✔");
+    }
 
-    // 🔔 Envoi email via IFTTT
-    sendIFTTT(id, cfg.label, target);
-  }
+    function loadState() {
+      fields.forEach(f => {
+        const val = localStorage.getItem(f);
+        if (val !== null) document.getElementById(f).checked = (val === "true");
+      });
 
-  function onCheckboxClick(e) {
-    const id = e.target.id;
-    if (!reminderConfig[id]) return;
+      Object.keys(reminderConfig).forEach(id => {
+        const saved = localStorage.getItem("reminder_" + id);
+        if (!saved) {
+          updateNextTimeText(id, null);
+          return;
+        }
+        const target = Number(saved);
+        const now = Date.now();
+        if (isNaN(target)) {
+          localStorage.removeItem("reminder_" + id);
+          updateNextTimeText(id, null);
+          return;
+        }
+        if (target <= now) {
+          localStorage.removeItem("reminder_" + id);
+          updateNextTimeText(id, null);
+          return;
+        }
+        updateNextTimeText(id, target);
+        scheduleTimeoutFor(id, target - now);
+      });
+    }
 
-    if (!e.target.checked) {
-      // si on décoche → on supprime le rappel et le texte
-      localStorage.removeItem("reminder_" + id);
+    function resetDay() {
+      fields.forEach(f => {
+        const el = document.getElementById(f);
+        el.checked = false;
+        localStorage.setItem(f, false);
+      });
+      Object.keys(reminderConfig).forEach(id => {
+        updateNextTimeText(id, null);
+      });
+    }
+
+    function ensureNotificationPermission(callback) {
+      if (!("Notification" in window)) {
+        alert("Les notifications ne sont pas supportées sur cet appareil. Pense aussi à utiliser des alarmes.");
+        return;
+      }
+      if (Notification.permission === "granted") {
+        callback();
+      } else if (Notification.permission === "default") {
+        Notification.requestPermission().then(perm => {
+          if (perm === "granted") callback();
+          else alert("Notifications refusées. Le rappel automatique sera limité.");
+        });
+      } else {
+        alert("Notifications refusées dans le navigateur. Tu peux les réactiver dans les réglages.");
+      }
+    }
+
+    function scheduleTimeoutFor(id, delay) {
       if (reminderTimeouts[id]) {
         clearTimeout(reminderTimeouts[id]);
       }
-      updateNextTimeText(id, null);
-      return;
+      reminderTimeouts[id] = setTimeout(() => {
+        const cfg = reminderConfig[id];
+        if (!cfg) return;
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification("Médicaments Baya", { body: cfg.label });
+        } else {
+          alert("Rappel médicament : " + cfg.label);
+        }
+        localStorage.removeItem("reminder_" + id);
+        updateNextTimeText(id, null);
+      }, delay);
     }
 
-    // si on coche → on programme un rappel à partir de maintenant
-    ensureNotificationPermission(() => {
-      scheduleReminderFromNow(id);
+    function scheduleReminderFromNow(id) {
       const cfg = reminderConfig[id];
-      const hoursTxt =
-        cfg.hours >= 24
-          ? (cfg.hours === 24 ? "24h" : (cfg.hours / 24) + " jours")
-          : cfg.hours + "h";
-      alert("Rappel programmé dans " + hoursTxt + " pour : " + cfg.label);
-    });
-  }
+      if (!cfg) return;
+      const now = Date.now();
+      const delay = cfg.hours * 60 * 60 * 1000;
+      const target = now + delay;
 
-  window.addEventListener("DOMContentLoaded", () => {
-    fields.forEach(f => {
-      const el = document.getElementById(f);
-      if (el) el.addEventListener("change", onCheckboxClick);
+      localStorage.setItem("reminder_" + id, String(target));
+      updateNextTimeText(id, target);
+      scheduleTimeoutFor(id, delay);
+
+      sendIFTTT(id, cfg.label, target);
+    }
+
+    function onCheckboxClick(e) {
+      const id = e.target.id;
+      if (!reminderConfig[id]) return;
+
+      if (!e.target.checked) {
+        localStorage.removeItem("reminder_" + id);
+        if (reminderTimeouts[id]) {
+          clearTimeout(reminderTimeouts[id]);
+        }
+        updateNextTimeText(id, null);
+        return;
+      }
+
+      ensureNotificationPermission(() => {
+        scheduleReminderFromNow(id);
+        const cfg = reminderConfig[id];
+        const hoursTxt =
+          cfg.hours >= 24
+            ? (cfg.hours === 24 ? "24h" : (cfg.hours / 24) + " jours")
+            : cfg.hours + "h";
+        alert("Rappel programmé dans " + hoursTxt + " pour : " + cfg.label);
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      fields.forEach(f => {
+        const el = document.getElementById(f);
+        if (el) el.addEventListener("change", onCheckboxClick);
+      });
+      loadState();
     });
-    loadState();
-  });
-</script>
+  </script>
+</body>
+</html>
