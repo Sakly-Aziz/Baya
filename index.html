@@ -96,7 +96,6 @@
     <p class="info">
       ✅ Quand tu coches un médicament, ça enregistre l'heure et calcule la <b>prochaine prise</b> (8h / 12h / 24h / 7 jours).<br>
       ✅ La prochaine heure s'affiche sous le médicament.<br>
-      ✅ Un email est envoyé à chaque coche pour garder une trace.<br>
       ⚠️ Garde la page ouverte et autorise les notifications pour les rappels locaux.
     </p>
 
@@ -170,6 +169,26 @@
       <div class="note">💡 Prochaine prise prévue dans 7 jours.</div>
     </div>
 
+    <div class="med-block">
+      <div class="med-header">Inexium – 4 mg (1×/jour)</div>
+      <div class="row">
+        <span class="label-text">Prise du jour – donnée</span>
+        <input type="checkbox" id="inex">
+      </div>
+      <div id="next_inex" class="next-time"></div>
+      <div class="note">💡 Prise quotidienne : prochaine prise prévue dans 24h.</div>
+    </div>
+
+    <div class="med-block">
+      <div class="med-header">Biogaia – 5 gouttes (1×/jour)</div>
+      <div class="row">
+        <span class="label-text">Prise du jour – donnée</span>
+        <input type="checkbox" id="bio">
+      </div>
+      <div id="next_bio" class="next-time"></div>
+      <div class="note">💡 Prise quotidienne : prochaine prise prévue dans 24h.</div>
+    </div>
+
     <div class="btn-group">
       <button onclick="saveState()">💾 Sauvegarder l'état des cases</button>
       <button class="secondary" onclick="resetDay()">🔄 Réinitialiser les cases</button>
@@ -182,23 +201,25 @@
   </div>
 
   <script>
-    const fields = ["ph1","ph2","ph3","ua1","ua2","zy","fe","sp"];
+    const fields = ["ph1","ph2","ph3","ua1","ua2","zy","fe","sp","inex","bio"];
 
     // 🔔 Délais entre les prises (en heures)
     const reminderConfig = {
-      ph1: { label: "Phosphoneuros – prochaine prise", hours: 8 },
-      ph2: { label: "Phosphoneuros – prochaine prise", hours: 8 },
-      ph3: { label: "Phosphoneuros – prochaine prise", hours: 8 },
-      ua1: { label: "Un Alfa – prochaine prise", hours: 12 },
-      ua2: { label: "Un Alfa – prochaine prise", hours: 12 },
-      zy:  { label: "Zyma D – prochaine prise", hours: 24 },
-      fe:  { label: "Ferrostrane – prochaine prise", hours: 24 },
-      sp:  { label: "Speciafoldine – prochaine prise", hours: 24 * 7 },
+      ph1:  { label: "Phosphoneuros – prochaine prise", hours: 8 },
+      ph2:  { label: "Phosphoneuros – prochaine prise", hours: 8 },
+      ph3:  { label: "Phosphoneuros – prochaine prise", hours: 8 },
+      ua1:  { label: "Un Alfa – prochaine prise",       hours: 12 },
+      ua2:  { label: "Un Alfa – prochaine prise",       hours: 12 },
+      zy:   { label: "Zyma D – prochaine prise",        hours: 24 },
+      fe:   { label: "Ferrostrane – prochaine prise",   hours: 24 },
+      sp:   { label: "Speciafoldine – prochaine prise", hours: 24 * 7 },
+      inex: { label: "Inexium – prochaine prise",       hours: 24 },
+      bio:  { label: "Biogaia – prochaine prise",       hours: 24 },
     };
 
-    // 📨 IFTTT – à configurer
-    const IFTTT_EVENT = "baya_medicaments";   // même nom dans IFTTT
-    const IFTTT_KEY   = "bIr4NskjrOIhrNVWTYwEA2"; // UNIQUEMENT la clé, pas l'URL
+    // (on laisse la config IFTTT en place, même si tu ne l'utilises pas vraiment)
+    const IFTTT_EVENT = "baya_medicaments";
+    const IFTTT_KEY   = "bIr4NskjrOIhrNVWTYwEA2";
 
     const reminderTimeouts = {};
 
@@ -341,6 +362,7 @@
       updateNextTimeText(id, target);
       scheduleTimeoutFor(id, delay);
 
+      // on laisse l'appel IFTTT au cas où, même si tu ne l'exploites pas vraiment
       sendIFTTT(id, cfg.label, target);
     }
 
@@ -360,11 +382,31 @@
       ensureNotificationPermission(() => {
         scheduleReminderFromNow(id);
         const cfg = reminderConfig[id];
+
+        // texte "dans Xh / X jours"
         const hoursTxt =
           cfg.hours >= 24
             ? (cfg.hours === 24 ? "24h" : (cfg.hours / 24) + " jours")
             : cfg.hours + "h";
-        alert("Rappel programmé dans " + hoursTxt + " pour : " + cfg.label);
+
+        // on récupère l'heure exacte de la prochaine prise
+        const saved = localStorage.getItem("reminder_" + id);
+        let heureTxt = "";
+        if (saved) {
+          const d = new Date(Number(saved));
+          heureTxt = d.toLocaleTimeString("fr-FR", {
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+        }
+
+        let message = "Rappel programmé pour " + cfg.label;
+        if (heureTxt) {
+          message += " : prochaine prise vers " + heureTxt;
+        }
+        message += " (dans " + hoursTxt + ")";
+
+        alert(message);
       });
     }
 
