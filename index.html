@@ -94,9 +94,10 @@
   <h1>🩺🍼 Suivi Médicaments – Baya</h1>
   <div class="container">
     <p class="info">
+      💖 Courage Mimi : tu fais un travail incroyable pour Baya. Cette page est là pour te simplifier la vie, pas pour te stresser. <br><br>
       ✅ Quand tu coches un médicament, ça enregistre l'heure et calcule la <b>prochaine prise</b> (8h / 12h / 24h / 7 jours).<br>
       ✅ La prochaine heure s'affiche sous le médicament.<br>
-      ⚠️ Garde la page ouverte et autorise les notifications pour les rappels locaux.
+      ⚠️ Tu peux ajouter une alarme manuelle sur le téléphone à l’heure affichée pour ne rien oublier.
     </p>
 
     <div class="med-block">
@@ -123,15 +124,15 @@
     </div>
 
     <div class="med-block">
-      <div class="med-header">Un Alfa – 2 prises (toutes les 12h)</div>
+      <div class="med-header">Un Alfa – 2 prises (5 gouttes, toutes les 12h)</div>
       <div class="row">
-        <span class="label-text">Prise 1 – donnée</span>
+        <span class="label-text">Prise 1 – donnée (5 gouttes)</span>
         <input type="checkbox" id="ua1">
       </div>
       <div id="next_ua1" class="next-time"></div>
 
       <div class="row">
-        <span class="label-text">Prise 2 – donnée</span>
+        <span class="label-text">Prise 2 – donnée (5 gouttes)</span>
         <input type="checkbox" id="ua2">
       </div>
       <div id="next_ua2" class="next-time"></div>
@@ -140,9 +141,9 @@
     </div>
 
     <div class="med-block">
-      <div class="med-header">Zyma D – 1×/jour</div>
+      <div class="med-header">Zyma D – 1×/jour (4 gouttes)</div>
       <div class="row">
-        <span class="label-text">Prise du jour – donnée</span>
+        <span class="label-text">Prise du jour – donnée (4 gouttes)</span>
         <input type="checkbox" id="zy">
       </div>
       <div id="next_zy" class="next-time"></div>
@@ -150,9 +151,9 @@
     </div>
 
     <div class="med-block">
-      <div class="med-header">Ferrostrane – 1×/jour</div>
+      <div class="med-header">Ferrostrane – 1×/jour (1 ml)</div>
       <div class="row">
-        <span class="label-text">Prise du jour – donnée</span>
+        <span class="label-text">Prise du jour – donnée (1 ml)</span>
         <input type="checkbox" id="fe">
       </div>
       <div id="next_fe" class="next-time"></div>
@@ -182,7 +183,7 @@
     <div class="med-block">
       <div class="med-header">Biogaia – 5 gouttes (1×/jour)</div>
       <div class="row">
-        <span class="label-text">Prise du jour – donnée</span>
+        <span class="label-text">Prise du jour – donnée (5 gouttes)</span>
         <input type="checkbox" id="bio">
       </div>
       <div id="next_bio" class="next-time"></div>
@@ -191,17 +192,24 @@
 
     <div class="btn-group">
       <button onclick="saveState()">💾 Sauvegarder l'état des cases</button>
-      <button class="secondary" onclick="resetDay()">🔄 Réinitialiser les cases</button>
+      <button class="secondary" onclick="resetDay()">🔄 Réinitialiser les médicaments du jour</button>
+      <button class="secondary" onclick="resetWeek()">🗓️ Réinitialiser la semaine (Speciafoldine)</button>
     </div>
 
     <p class="info">
       📌 Sur iPhone : ouvrir dans Safari → “Ajouter à l’écran d’accueil” pour l’avoir comme une appli.<br>
-      📌 À chaque coche, tu peux aussi mettre une alarme manuelle sur le téléphone à l’heure indiquée.
+      📌 Tu peux t’appuyer sur les heures affichées sous chaque médicament pour mettre des alarmes.
     </p>
   </div>
 
   <script>
     const fields = ["ph1","ph2","ph3","ua1","ua2","zy","fe","sp","inex","bio"];
+
+    // Médicaments quotidiens (reset tous les jours)
+    const dailyFields = ["ph1","ph2","ph3","ua1","ua2","zy","fe","inex","bio"];
+
+    // Médicaments hebdomadaires (Speciafoldine)
+    const weeklyFields = ["sp"];
 
     // 🔔 Délais entre les prises (en heures)
     const reminderConfig = {
@@ -217,29 +225,7 @@
       bio:  { label: "Biogaia – prochaine prise",       hours: 24 },
     };
 
-    // (on laisse la config IFTTT en place, même si tu ne l'utilises pas vraiment)
-    const IFTTT_EVENT = "baya_medicaments";
-    const IFTTT_KEY   = "bIr4NskjrOIhrNVWTYwEA2";
-
     const reminderTimeouts = {};
-
-    function sendIFTTT(medId, medLabel, nextTimestamp) {
-      if (!IFTTT_KEY || IFTTT_KEY === "TA_CLE_IFTTT_ICI") {
-        return;
-      }
-      const nextStr = nextTimestamp
-        ? new Date(nextTimestamp).toLocaleString("fr-FR")
-        : "";
-      fetch(`https://maker.ifttt.com/trigger/${IFTTT_EVENT}/json/with/key/${IFTTT_KEY}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          value1: medLabel,
-          value2: nextStr,
-          value3: medId
-        })
-      }).catch(console.error);
-    }
 
     function formatNextTime(timestamp) {
       const d = new Date(timestamp);
@@ -272,7 +258,10 @@
 
     function saveState() {
       fields.forEach(f => {
-        localStorage.setItem(f, document.getElementById(f).checked);
+        const el = document.getElementById(f);
+        if (el) {
+          localStorage.setItem(f, el.checked);
+        }
       });
       alert("Sauvegardé ✔");
     }
@@ -280,7 +269,10 @@
     function loadState() {
       fields.forEach(f => {
         const val = localStorage.getItem(f);
-        if (val !== null) document.getElementById(f).checked = (val === "true");
+        if (val !== null) {
+          const el = document.getElementById(f);
+          if (el) el.checked = (val === "true");
+        }
       });
 
       Object.keys(reminderConfig).forEach(id => {
@@ -307,14 +299,31 @@
     }
 
     function resetDay() {
-      fields.forEach(f => {
+      // On ne réinitialise QUE les médicaments quotidiens
+      dailyFields.forEach(f => {
         const el = document.getElementById(f);
-        el.checked = false;
-        localStorage.setItem(f, false);
+        if (el) {
+          el.checked = false;
+          localStorage.setItem(f, false);
+        }
+        localStorage.removeItem("reminder_" + f);
+        updateNextTimeText(f, null);
       });
-      Object.keys(reminderConfig).forEach(id => {
-        updateNextTimeText(id, null);
+      alert("Médicaments du jour réinitialisés (Speciafoldine conservée).");
+    }
+
+    function resetWeek() {
+      // On réinitialise les hebdomadaires (Speciafoldine)
+      weeklyFields.forEach(f => {
+        const el = document.getElementById(f);
+        if (el) {
+          el.checked = false;
+          localStorage.setItem(f, false);
+        }
+        localStorage.removeItem("reminder_" + f);
+        updateNextTimeText(f, null);
       });
+      alert("Médicaments hebdomadaires réinitialisés (Speciafoldine).");
     }
 
     function ensureNotificationPermission(callback) {
@@ -361,9 +370,6 @@
       localStorage.setItem("reminder_" + id, String(target));
       updateNextTimeText(id, target);
       scheduleTimeoutFor(id, delay);
-
-      // on laisse l'appel IFTTT au cas où, même si tu ne l'exploites pas vraiment
-      sendIFTTT(id, cfg.label, target);
     }
 
     function onCheckboxClick(e) {
@@ -383,13 +389,11 @@
         scheduleReminderFromNow(id);
         const cfg = reminderConfig[id];
 
-        // texte "dans Xh / X jours"
         const hoursTxt =
           cfg.hours >= 24
             ? (cfg.hours === 24 ? "24h" : (cfg.hours / 24) + " jours")
             : cfg.hours + "h";
 
-        // on récupère l'heure exacte de la prochaine prise
         const saved = localStorage.getItem("reminder_" + id);
         let heureTxt = "";
         if (saved) {
