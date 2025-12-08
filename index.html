@@ -23,6 +23,16 @@
       margin: auto;
       box-shadow: 0 3px 10px rgba(0,0,0,0.1);
     }
+    .baya-photo-wrapper {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 15px;
+    }
+    .baya-photo {
+      max-width: 100%;
+      border-radius: 16px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+    }
     .med-block {
       margin-bottom: 20px;
       border-bottom: 1px solid #f3cadd;
@@ -82,7 +92,24 @@
       background: #f2b4cf;
       color: #5b3050;
     }
+    /* Bouton hebdo (Speciafoldine) */
+    button.weekly-btn {
+      background: #ffb84d;
+      color: #5b3500;
+    }
     button:hover { opacity: 0.95; }
+
+    /* Bloc hebdomadaire distinct */
+    .weekly-block {
+      background: #fff7e6;
+      border-radius: 10px;
+      border: 1px solid #ffd699;
+      padding: 12px 12px 15px 12px;
+    }
+    .weekly-header {
+      color: #d17a00;
+    }
+
     .info {
       font-size: 13px;
       color: #444;
@@ -92,7 +119,14 @@
 </head>
 <body>
   <h1>🩺🍼 Suivi Médicaments – Baya</h1>
+
   <div class="container">
+
+    <!-- Photo de Baya -->
+    <div class="baya-photo-wrapper">
+      <img src="baya.jpg" alt="Baya, petite guerrière" class="baya-photo">
+    </div>
+
     <p class="info">
       💖 Courage Mimi : tu fais un travail incroyable pour Baya. Cette page est là pour te simplifier la vie, pas pour te stresser. <br><br>
       ✅ Quand tu coches un médicament, ça enregistre l'heure et calcule la <b>prochaine prise</b> (8h / 12h / 24h / 7 jours).<br>
@@ -161,16 +195,6 @@
     </div>
 
     <div class="med-block">
-      <div class="med-header">Speciafoldine – 1×/semaine</div>
-      <div class="row">
-        <span class="label-text">Prise semaine – donnée</span>
-        <input type="checkbox" id="sp">
-      </div>
-      <div id="next_sp" class="next-time"></div>
-      <div class="note">💡 Prochaine prise prévue dans 7 jours.</div>
-    </div>
-
-    <div class="med-block">
       <div class="med-header">Inexium – 4 mg (1×/jour)</div>
       <div class="row">
         <span class="label-text">Prise du jour – donnée</span>
@@ -190,10 +214,21 @@
       <div class="note">💡 Prise quotidienne : prochaine prise prévue dans 24h.</div>
     </div>
 
+    <!-- Speciafoldine déplacée à la fin + couleur différente -->
+    <div class="med-block weekly-block">
+      <div class="med-header weekly-header">Speciafoldine – 1×/semaine</div>
+      <div class="row">
+        <span class="label-text">Prise semaine – donnée</span>
+        <input type="checkbox" id="sp">
+      </div>
+      <div id="next_sp" class="next-time"></div>
+      <div class="note">💡 Prochaine prise prévue dans 7 jours.</div>
+    </div>
+
     <div class="btn-group">
       <button onclick="saveState()">💾 Sauvegarder l'état des cases</button>
       <button class="secondary" onclick="resetDay()">🔄 Réinitialiser les médicaments du jour</button>
-      <button class="secondary" onclick="resetWeek()">🗓️ Réinitialiser la semaine (Speciafoldine)</button>
+      <button class="weekly-btn" onclick="resetWeek()">🗓️ Réinitialiser la semaine (Speciafoldine)</button>
     </div>
 
     <p class="info">
